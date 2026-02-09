@@ -52,7 +52,9 @@ const CourseDetail = ({ role }: CourseDetailProps) => {
 
       const { data, error } = await supabase
         .from('courses')
-        .select('id, title, description, start_date, num_days, status, content_library, day_plan')
+        .select(
+          'id, title, description, start_date, num_days, status, content_library, day_plan, github_project_url',
+        )
         .eq('id', id)
         .single()
 
@@ -168,6 +170,16 @@ const CourseDetail = ({ role }: CourseDetailProps) => {
 
   const checkedSet = useMemo(() => new Set(checkedDays), [checkedDays])
   const allDaysChecked = dayPlan.length > 0 && dayPlan.every((day) => checkedSet.has(day.dayIndex))
+  const toExternalUrl = (url: string) => {
+    const trimmed = url.trim()
+    if (!trimmed) {
+      return '#'
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed
+    }
+    return `https://${trimmed}`
+  }
 
   const handleArchive = async () => {
     if (!id) {
@@ -236,31 +248,50 @@ const CourseDetail = ({ role }: CourseDetailProps) => {
               <div className="card">
                 <h3>Content items</h3>
                 <p className="metric">{library.length}</p>
+                {role === 'user' && id ? (
+                  <div className="metric-card-footer">
+                    <Link className="inline-link" to={`/user/courses/${id}/library`}>
+                      Click to view the content library
+                    </Link>
+                  </div>
+                ) : null}
               </div>
             </div>
 
-            <div className="card">
-              <h3>Content Library</h3>
-              <div className="stack">
-                {library.length === 0 ? <p className="muted">No content items saved.</p> : null}
-                {library.map((item) => (
-                  <div className="card compact" key={item.id}>
-                    <div className="card-head">
-                      <div>
-                        <h4>{item.title}</h4>
-                        <p className="muted">{item.url}</p>
+            {role === 'admin' ? (
+              <div className="card">
+                <h3>Content Library</h3>
+                <div className="stack">
+                  {library.length === 0 ? <p className="muted">No content items saved.</p> : null}
+                  {library.map((item) => (
+                    <div className="card compact" key={item.id}>
+                      <div className="card-head">
+                        <div>
+                          <h4>{item.title}</h4>
+                          <p className="muted">{item.url}</p>
+                        </div>
+                        <div className="pill-row">
+                          <span className="pill">{item.kind === 'playlist' ? 'Playlist' : 'Link'}</span>
+                          {item.kind === 'playlist' ? (
+                            <span className="pill">{item.totalVideos} videos</span>
+                          ) : null}
+                        </div>
                       </div>
-                      <div className="pill-row">
-                        <span className="pill">{item.kind === 'playlist' ? 'Playlist' : 'Link'}</span>
-                        {item.kind === 'playlist' ? (
-                          <span className="pill">{item.totalVideos} videos</span>
-                        ) : null}
+                      <div className="card-actions">
+                        <a
+                          className="btn ghost"
+                          href={toExternalUrl(item.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open Link
+                        </a>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div className="stack">
               {dayPlanWithRanges.length === 0 ? (
@@ -299,6 +330,14 @@ const CourseDetail = ({ role }: CourseDetailProps) => {
                               <strong>{item.rangeLabel}</strong>
                               <p className="muted">{item.url}</p>
                             </div>
+                            <a
+                              className="btn ghost"
+                              href={toExternalUrl(item.url)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open Link
+                            </a>
                             {item.kind === 'playlist' ? (
                               <span className="pill">{item.videos} videos</span>
                             ) : null}
@@ -311,7 +350,14 @@ const CourseDetail = ({ role }: CourseDetailProps) => {
               )}
             </div>
 
-            {role === 'user' && allDaysChecked ? (
+            {course.github_project_url ? (
+              <div className="card archive-card">
+                <h3>Final project link</h3>
+                <p className="muted">{course.github_project_url}</p>
+              </div>
+            ) : null}
+
+            {role === 'user' && course.status !== 'archived' && allDaysChecked ? (
               <div className="card archive-card">
                 <h3>Submit final project</h3>
                 <p className="muted">All days complete. Add the GitHub link to archive this course.</p>

@@ -369,11 +369,11 @@ const Helpbook = ({ role }: HelpbookProps) => {
                   ))}
                 </div>
               </div>
-              <ol className="steps">
+              <div className="steps">
                 {entry.steps.map((step, index) => (
-                  <li key={`${entry.id}-${index}`}>{`Step-${index + 1}: ${step}`}</li>
+                  <p className="step-line" key={`${entry.id}-${index}`}>{`Step-${index + 1}: ${step}`}</p>
                 ))}
-              </ol>
+              </div>
               <div className="card-actions">
                 <button className="btn ghost" type="button" onClick={() => handleEdit(entry)}>
                   Edit

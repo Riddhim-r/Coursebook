@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import LogoutButton from '../components/LogoutButton'
@@ -64,6 +64,9 @@ const CreateCourse = () => {
   const [days, setDays] = useState<DayPlan[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const [assignTargetByContent, setAssignTargetByContent] = useState<Record<string, number>>({})
+  const [assignVideosByContent, setAssignVideosByContent] = useState<Record<string, number>>({})
   const lastScheduleKey = useRef('')
 
   const playlistTotals = useMemo(() => {
@@ -93,6 +96,38 @@ const CreateCourse = () => {
     const used = playlistAssigned.get(contentId) ?? 0
     return Math.max(total - used, 0)
   }
+
+  const isLinkAssigned = (contentId: string) =>
+    days.some((day) => day.items.some((item) => item.contentId === contentId))
+
+  const visibleContentItems = useMemo(
+    () =>
+      contentItems.filter((item) =>
+        item.kind === 'playlist' ? getPlaylistRemaining(item.id) > 0 : !isLinkAssigned(item.id),
+      ),
+    [contentItems, days, playlistAssigned, playlistTotals],
+  )
+
+  useEffect(() => {
+    if (!isDragging) {
+      return
+    }
+
+    const handleDragOver = (event: DragEvent) => {
+      const threshold = 110
+      const scrollSpeed = 22
+      if (event.clientY < threshold) {
+        window.scrollBy(0, -scrollSpeed)
+      } else if (window.innerHeight - event.clientY < threshold) {
+        window.scrollBy(0, scrollSpeed)
+      }
+    }
+
+    window.addEventListener('dragover', handleDragOver)
+    return () => {
+      window.removeEventListener('dragover', handleDragOver)
+    }
+  }, [isDragging])
 
   const resetSchedule = () => {
     const key = `${startDate}|${numDays}`
@@ -169,7 +204,7 @@ const CreateCourse = () => {
     )
   }
 
-  const handleDrop = (dayIndex: number, contentId: string) => {
+  const assignContentToDay = (dayIndex: number, contentId: string, requestedVideos?: number) => {
     setStatus(null)
     const content = contentItems.find((item) => item.id === contentId)
     if (!content) {
@@ -186,10 +221,21 @@ const CreateCourse = () => {
           return day
         }
 
+        if (content.kind === 'link' && isLinkAssigned(content.id)) {
+          setStatus('This link is already assigned to a day.')
+          return day
+        }
+
         if (content.kind === 'playlist' && getPlaylistRemaining(content.id) === 0) {
           setStatus('This playlist is already fully allocated.')
           return day
         }
+
+        const remainingPlaylistVideos = content.kind === 'playlist' ? getPlaylistRemaining(content.id) : 0
+        const safeRequestedVideos =
+          content.kind === 'playlist'
+            ? Math.min(Math.max(requestedVideos ?? 1, 1), Math.max(remainingPlaylistVideos, 1))
+            : undefined
 
         const newItem: AssignedItem = {
           id: makeId(),
@@ -197,7 +243,7 @@ const CreateCourse = () => {
           url: content.url,
           title: content.title,
           kind: content.kind,
-          videos: content.kind === 'playlist' ? 1 : undefined,
+          videos: safeRequestedVideos,
         }
 
         return {
@@ -206,6 +252,24 @@ const CreateCourse = () => {
         }
       }),
     )
+  }
+
+  const getDefaultAssignDay = (contentId: string) => {
+    const savedTarget = assignTargetByContent[contentId]
+    if (savedTarget && days.some((day) => day.dayIndex === savedTarget)) {
+      return savedTarget
+    }
+
+    const firstAvailableDay = days.find((day) => day.items.length < 2)
+    return firstAvailableDay?.dayIndex ?? days[0]?.dayIndex ?? 1
+  }
+
+  const getDefaultAssignVideos = (contentId: string, maxAllowed: number) => {
+    const selected = assignVideosByContent[contentId]
+    if (!selected) {
+      return 1
+    }
+    return Math.min(Math.max(selected, 1), Math.max(maxAllowed, 1))
   }
 
   const updatePlaylistVideos = (dayIndex: number, itemId: string, nextValue: number) => {
@@ -304,7 +368,7 @@ const CreateCourse = () => {
 
         <div className="stepper">
           <button type="button" className={step === 1 ? 'step active' : 'step'} onClick={() => setStep(1)}>
-            Step 1 · Course Setup
+            Step 1 - Course Setup
           </button>
           <button
             type="button"
@@ -318,7 +382,7 @@ const CreateCourse = () => {
               setStep(2)
             }}
           >
-            Step 2 · Daily Goals
+            Step 2 - Daily Goals
           </button>
         </div>
 
@@ -448,7 +512,7 @@ const CreateCourse = () => {
           <div className="card form-grid">
             <div className="two-col">
               <div>
-                <h3>Step 2 · Assign daily goals</h3>
+                <h3>Step 2 - Assign daily goals</h3>
                 <p className="muted">Drag content into each day. Max 2 URLs per day.</p>
               </div>
               <div className="header-actions">
@@ -461,18 +525,30 @@ const CreateCourse = () => {
             <div className="planner-grid">
               <section className="card compact">
                 <h4>Content Library</h4>
-                <p className="muted">Drag into a day to assign. Playlists show remaining videos.</p>
+                <p className="muted">Use Add-to-Day for quick planning or drag into a day if you prefer.</p>
                 <div className="stack">
-                  {contentItems.map((item) => {
+                  {visibleContentItems.length === 0 ? (
+                    <p className="muted">Everything in this library is assigned.</p>
+                  ) : null}
+                  {visibleContentItems.map((item) => {
                     const remaining = item.kind === 'playlist' ? getPlaylistRemaining(item.id) : null
+                    const maxAssignableVideos = item.kind === 'playlist' ? Math.max(remaining ?? 1, 1) : 1
                     return (
                       <div
                         key={item.id}
                         className={remaining === 0 ? 'drag-item disabled' : 'drag-item'}
                         draggable={remaining === 0 ? false : true}
                         onDragStart={(event) => {
+                          setIsDragging(true)
                           event.dataTransfer.setData('text/plain', item.id)
+                          if (item.kind === 'playlist') {
+                            event.dataTransfer.setData(
+                              'application/x-coursebook-videos',
+                              String(getDefaultAssignVideos(item.id, maxAssignableVideos)),
+                            )
+                          }
                         }}
+                        onDragEnd={() => setIsDragging(false)}
                       >
                         <strong>{item.title}</strong>
                         <span className="muted">{item.url}</span>
@@ -481,6 +557,58 @@ const CreateCourse = () => {
                           {item.kind === 'playlist' ? (
                             <span className="pill">Remaining: {remaining}</span>
                           ) : null}
+                        </div>
+                        <div className="quick-assign">
+                          <label className="field inline">
+                            <span>Assign to</span>
+                            <select
+                              value={getDefaultAssignDay(item.id)}
+                              onChange={(event) =>
+                                setAssignTargetByContent((prev) => ({
+                                  ...prev,
+                                  [item.id]: Number(event.target.value),
+                                }))
+                              }
+                            >
+                              {days.map((day) => (
+                                <option key={day.dayIndex} value={day.dayIndex}>
+                                  Day {day.dayIndex}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {item.kind === 'playlist' ? (
+                            <label className="field inline">
+                              <span>Videos</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={maxAssignableVideos}
+                                value={getDefaultAssignVideos(item.id, maxAssignableVideos)}
+                                onChange={(event) =>
+                                  setAssignVideosByContent((prev) => ({
+                                    ...prev,
+                                    [item.id]: Number(event.target.value),
+                                  }))
+                                }
+                              />
+                            </label>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            onClick={() =>
+                              assignContentToDay(
+                                getDefaultAssignDay(item.id),
+                                item.id,
+                                item.kind === 'playlist'
+                                  ? getDefaultAssignVideos(item.id, maxAssignableVideos)
+                                  : undefined,
+                              )
+                            }
+                          >
+                            Add
+                          </button>
                         </div>
                       </div>
                     )
@@ -497,8 +625,13 @@ const CreateCourse = () => {
                     onDrop={(event) => {
                       event.preventDefault()
                       const contentId = event.dataTransfer.getData('text/plain')
+                      const draggedVideos = Number(event.dataTransfer.getData('application/x-coursebook-videos'))
                       if (contentId) {
-                        handleDrop(day.dayIndex, contentId)
+                        assignContentToDay(
+                          day.dayIndex,
+                          contentId,
+                          Number.isFinite(draggedVideos) && draggedVideos > 0 ? draggedVideos : undefined,
+                        )
                       }
                     }}
                   >
@@ -582,3 +715,4 @@ const CreateCourse = () => {
 }
 
 export default CreateCourse
+

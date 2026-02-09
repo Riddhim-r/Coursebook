@@ -197,6 +197,18 @@ a {
   font-weight: 700;
 }
 
+.metric-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.inline-link {
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -227,8 +239,12 @@ a {
 
 .steps {
   margin: 16px 0 0;
-  padding-left: 20px;
+  padding-left: 0;
   color: var(--muted);
+}
+
+.step-line {
+  margin: 0 0 6px;
 }
 
 .role-toggle {
@@ -242,7 +258,8 @@ a {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select {
   border-radius: 0;
   border: 3px solid var(--ink);
   padding: 12px 14px;
@@ -464,6 +481,18 @@ a {
 
 .drop-zone {
   border: 3px dashed var(--ink);
+}
+
+.quick-assign {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.quick-assign .field.inline {
+  margin: 0;
 }
 
 .assigned-item {

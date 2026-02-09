@@ -10,6 +10,7 @@ import Helpbook from './pages/Helpbook'
 import Rules from './pages/Rules'
 import Stats from './pages/Stats'
 import NotFound from './pages/NotFound'
+import UserCourseLibrary from './pages/UserCourseLibrary'
 import { getRole } from './lib/fakeAuth'
 
 type RequireRoleProps = {
@@ -103,6 +104,14 @@ const App = () => {
         element={
           <RequireRole role="user">
             <CourseDetail role="user" />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/user/courses/:id/library"
+        element={
+          <RequireRole role="user">
+            <UserCourseLibrary />
           </RequireRole>
         }
       />

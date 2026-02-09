@@ -100,25 +100,42 @@ const CoursesList = ({ role }: CoursesListProps) => {
 
         {!isLoading && !error && visibleCourses.length > 0 ? (
           <div className="stack">
-            {visibleCourses.map((course) => (
-              <Link
-                className="card link-card"
-                key={course.id}
-                to={`/${role}/courses/${course.id}`}
-              >
-                <div className="card-head">
-                  <div>
-                    <h3>{course.title}</h3>
-                    <p>{course.description ?? 'No description yet.'}</p>
+            {visibleCourses.map((course) =>
+              role === 'admin' ? (
+                <div className="card link-card" key={course.id}>
+                  <div className="card-head">
+                    <div>
+                      <h3>{course.title}</h3>
+                      <p>{course.description ?? 'No description yet.'}</p>
+                    </div>
+                    <span className="pill">{course.status}</span>
                   </div>
-                  <span className="pill">{course.status}</span>
+                  <div className="pill-row">
+                    <span className="pill">Start: {course.startDate}</span>
+                    <span className="pill">{course.numDays} days</span>
+                  </div>
+                  <div className="card-actions">
+                    <Link className="btn ghost" to={`/admin/courses/${course.id}`}>
+                      View
+                    </Link>
+                  </div>
                 </div>
-                <div className="pill-row">
-                  <span className="pill">Start: {course.startDate}</span>
-                  <span className="pill">{course.numDays} days</span>
-                </div>
-              </Link>
-            ))}
+              ) : (
+                <Link className="card link-card" key={course.id} to={`/${role}/courses/${course.id}`}>
+                  <div className="card-head">
+                    <div>
+                      <h3>{course.title}</h3>
+                      <p>{course.description ?? 'No description yet.'}</p>
+                    </div>
+                    <span className="pill">{course.status}</span>
+                  </div>
+                  <div className="pill-row">
+                    <span className="pill">Start: {course.startDate}</span>
+                    <span className="pill">{course.numDays} days</span>
+                  </div>
+                </Link>
+              ),
+            )}
           </div>
         ) : null}
       </div>
